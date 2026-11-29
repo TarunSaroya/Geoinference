@@ -1,10 +1,13 @@
 from collections.abc import Iterable
 from time import perf_counter
 
+from src.analysis.interface_filter import InterfaceFilter
+from src.analysis.text_grouper import TextGroup, TextGrouper
 from src.core.evidence import Evidence
 from src.knowledge.gazetteer import Gazetteer
 from src.knowledge.geographic_name_index import GeographicNameIndex
 from src.knowledge.geographic_text_evidence import (
+    ExcludedTextEvidence,
     GeographicTextAnalysis,
     GeographicTextEvidence,
     GeographicTextMatch,
@@ -36,13 +39,21 @@ class GeographicTextAnalyzer:
         self._max_results = max_results
         self._max_tokens = max_tokens
 
+        self._interface_filter = InterfaceFilter()
+        self._text_grouper = TextGrouper()
+
     def analyze(
         self,
         evidence_items: Iterable[Evidence],
     ) -> GeographicTextAnalysis:
         start = perf_counter()
 
-        observations = []
+        evidence_items = tuple(evidence_items)
+
+        interface_exclusions = self._interface_filter.identify(evidence_items)
+
+        eligible = []
+        excluded = []
 
         for index, evidence in enumerate(evidence_items):
             if evidence.source != "ocr":
@@ -59,26 +70,113 @@ class GeographicTextAnalyzer:
             )
 
             if classification != "possible_location_text":
+                excluded.append(
+                    ExcludedTextEvidence(
+                        evidence_index=index,
+                        original_text=str(evidence.value),
+                        ocr_confidence=evidence.confidence,
+                        reason=str(
+                            evidence.metadata.get(
+                                "reason",
+                                classification,
+                            )
+                        ),
+                    )
+                )
                 continue
 
-            text = str(evidence.value)
-
-            matches = self._match_text(text)
-
-            observations.append(
-                GeographicTextEvidence(
-                    evidence_index=index,
-                    original_text=text,
-                    ocr_confidence=evidence.confidence,
-                    matches=matches,
-                    classification=classification,
+            if index in interface_exclusions:
+                excluded.append(
+                    ExcludedTextEvidence(
+                        evidence_index=index,
+                        original_text=str(evidence.value),
+                        ocr_confidence=evidence.confidence,
+                        reason=interface_exclusions[index],
+                    )
                 )
-            )
+                continue
+
+            eligible.append((index, evidence))
+
+        groups = self._text_grouper.group(eligible)
+
+        observations = []
+
+        for group in groups:
+            matches = self._match_text(group.text)
+
+            if group.is_reconstructed and not self._has_cross_fragment_match(
+                group,
+                matches,
+            ):
+                for fragment in group.fragments:
+                    singleton = TextGroup(fragments=(fragment,))
+
+                    observations.append(
+                        self._build_observation(
+                            singleton,
+                            self._match_text(fragment.text),
+                        )
+                    )
+
+                continue
+
+            observations.append(self._build_observation(group, matches))
+
+        observations.sort(key=lambda observation: min(observation.evidence_indices))
 
         return GeographicTextAnalysis(
             observations=tuple(observations),
             execution_time_ms=(perf_counter() - start) * 1000,
+            excluded_observations=tuple(excluded),
         )
+
+    @staticmethod
+    def _build_observation(
+        group: TextGroup,
+        matches: tuple[GeographicTextMatch, ...],
+    ) -> GeographicTextEvidence:
+        return GeographicTextEvidence(
+            evidence_index=group.evidence_indices[0],
+            original_text=group.text,
+            ocr_confidence=group.confidence,
+            matches=matches,
+            classification="possible_location_text",
+            source_evidence_indices=group.evidence_indices,
+            source_texts=tuple(fragment.text for fragment in group.fragments),
+            source_confidences=tuple(
+                fragment.confidence for fragment in group.fragments
+            ),
+        )
+
+    @staticmethod
+    def _has_cross_fragment_match(
+        group: TextGroup,
+        matches: tuple[GeographicTextMatch, ...],
+    ) -> bool:
+        tokens = []
+        owners = []
+
+        for index, fragment in enumerate(group.fragments):
+            fragment_tokens = normalize_place_name(fragment.text).split()
+
+            tokens.extend(fragment_tokens)
+            owners.extend([index] * len(fragment_tokens))
+
+        for match in matches:
+            phrase = match.matched_text.split()
+            length = len(phrase)
+
+            for start in range(len(tokens) - length + 1):
+                end = start + length
+
+                if tokens[start:end] != phrase:
+                    continue
+
+                if len(set(owners[start:end])) > 1:
+                    return True
+
+        return False
 
     def _match_text(
         self,

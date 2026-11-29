@@ -1,11 +1,14 @@
 from dataclasses import dataclass
 
 from src.core.evidence import Evidence
+from src.core.geographic_candidate import GeographicCandidate
 from src.core.meta import GeographicMeta
 from src.core.prediction import GeographicPrediction
 from src.core.result import ExtractorResult
 from src.knowledge.candidate_enricher import CandidateEnrichmentResult
 from src.knowledge.geographic_text_evidence import GeographicTextAnalysis
+from src.reasoning.hypothesis import LocationHypothesis
+from src.reasoning.reasoning_result import ReasoningResult
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,9 +18,12 @@ class ApplicationResult:
     geographic_metas: tuple[GeographicMeta, ...]
     geographic_prediction: GeographicPrediction
     execution_time_ms: float
+
     candidate_enrichment: CandidateEnrichmentResult | None = None
     geographic_text_analysis: GeographicTextAnalysis | None = None
     knowledge_loading_time_ms: float = 0.0
+
+    reasoning_result: ReasoningResult | None = None
 
     @property
     def successful_extractors(self) -> int:
@@ -48,3 +54,59 @@ class ApplicationResult:
             return 0
 
         return self.geographic_text_analysis.total_matches
+
+    @property
+    def reasoning_available(self) -> bool:
+        return self.reasoning_result is not None
+
+    @property
+    def reasoning_execution_time_ms(self) -> float:
+        if self.reasoning_result is None:
+            return 0.0
+
+        return self.reasoning_result.execution_time_ms
+
+    @property
+    def reranked_candidate_count(self) -> int:
+        if self.reasoning_result is None:
+            return 0
+
+        return self.reasoning_result.candidate_count
+
+    @property
+    def baseline_candidate(self) -> GeographicCandidate | None:
+        return self.geographic_prediction.best_candidate
+
+    @property
+    def best_hypothesis(self) -> LocationHypothesis | None:
+        if self.reasoning_result is None:
+            return None
+
+        return self.reasoning_result.best_hypothesis
+
+    @property
+    def best_candidate(self) -> GeographicCandidate | None:
+        hypothesis = self.best_hypothesis
+
+        if hypothesis is not None:
+            return hypothesis.candidate
+
+        return self.baseline_candidate
+
+    @property
+    def ranked_candidates(
+        self,
+    ) -> tuple[GeographicCandidate, ...]:
+        if self.reasoning_result is None:
+            return self.geographic_prediction.candidates
+
+        return tuple(
+            hypothesis.candidate for hypothesis in self.reasoning_result.hypotheses
+        )
+
+    @property
+    def top_candidate_changed(self) -> bool:
+        if self.reasoning_result is None:
+            return False
+
+        return self.reasoning_result.top_candidate_changed

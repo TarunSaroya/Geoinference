@@ -16,17 +16,40 @@ from src.extractors.road import RoadExtractor
 from src.extractors.scene import SceneExtractor
 from src.extractors.semantic_scene import SemanticSceneExtractor
 from src.extractors.wiring import WiringExtractor
+from src.reasoning.configuration import ReasoningConfiguration
+from src.reasoning.reranker import CandidateReranker
 
 
 class Application:
     def __init__(
         self,
         enable_knowledge: bool = True,
+        enable_reasoning: bool | None = None,
+        reasoning_configuration: ReasoningConfiguration | None = None,
+        fusion_strength: float = 1.0,
     ) -> None:
+        self.enable_knowledge = enable_knowledge
+
+        self.enable_reasoning = (
+            enable_knowledge if enable_reasoning is None else enable_reasoning
+        )
+
+        if self.enable_reasoning and not self.enable_knowledge:
+            raise ValueError("Reasoning requires geographic knowledge")
+
+        self.reasoning_configuration = (
+            reasoning_configuration or ReasoningConfiguration()
+        )
+
+        self.fusion_strength = fusion_strength
+
+        self.reranker = CandidateReranker(
+            configuration=self.reasoning_configuration,
+            fusion_strength=self.fusion_strength,
+        )
+
         self.services = ServiceContainer()
         self.pipeline = Pipeline()
-
-        self.enable_knowledge = enable_knowledge
 
         self.evidence_store = EvidenceStore()
         self.evidence_builder = EvidenceBuilder()
@@ -64,6 +87,9 @@ class Application:
         if not image_path.is_file():
             raise FileNotFoundError(image_path)
 
+        if not 1 <= top_k <= 100:
+            raise ValueError("top_k must be between 1 and 100")
+
         start = perf_counter()
 
         self.evidence_store.clear()
@@ -94,6 +120,7 @@ class Application:
 
         candidate_enrichment = None
         geographic_text_analysis = None
+        reasoning_result = None
         knowledge_loading_time = 0.0
 
         if self.enable_knowledge:
@@ -110,6 +137,19 @@ class Application:
 
             geographic_text_analysis = knowledge.analyze_text(evidence)
 
+        if self.enable_reasoning:
+            if candidate_enrichment is None or geographic_text_analysis is None:
+                raise RuntimeError(
+                    "Required geographic knowledge results are unavailable"
+                )
+
+            print("Running geographic evidence fusion")
+
+            reasoning_result = self.reranker.rerank(
+                candidate_enrichment,
+                geographic_text_analysis,
+            )
+
         execution_time = (perf_counter() - start) * 1000
 
         return ApplicationResult(
@@ -121,6 +161,7 @@ class Application:
             candidate_enrichment=candidate_enrichment,
             geographic_text_analysis=geographic_text_analysis,
             knowledge_loading_time_ms=knowledge_loading_time,
+            reasoning_result=reasoning_result,
         )
 
     def close(self) -> None:

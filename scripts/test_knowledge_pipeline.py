@@ -67,13 +67,32 @@ def main() -> None:
             )
 
         print()
+        print("=== EXCLUDED TEXT OBSERVATIONS ===")
+
+        for excluded in analysis.excluded_observations:
+            print(
+                f"[{excluded.evidence_index}] "
+                f"{excluded.original_text!r} | "
+                f"{excluded.ocr_confidence:.3f} | "
+                f"{excluded.reason}"
+            )
+
+        print()
         print("=== GEOGRAPHIC TEXT OBSERVATIONS ===")
 
         for observation in analysis.observations:
             print()
             print(f"Text: {observation.original_text}")
+
             print(f"OCR confidence: {observation.ocr_confidence:.3f}")
-            print(f"Evidence index: {observation.evidence_index}")
+
+            print(f"Evidence indices: {observation.evidence_indices}")
+
+            print(f"Reconstructed: {observation.is_reconstructed}")
+
+            print(f"Source texts: {observation.source_texts}")
+
+            print(f"Source confidences: {observation.source_confidences}")
 
             if not observation.matches:
                 print("No geographic matches")
@@ -125,13 +144,19 @@ def main() -> None:
         print("=== INTEGRATED PIPELINE SUMMARY ===")
 
         print(f"Successful extractors: {result.successful_extractors}")
+
         print(f"Failed extractors: {result.failed_extractors}")
+
         print(f"Evidence: {result.evidence_count}")
         print(f"Geographic metas: {result.meta_count}")
         print(f"GPS candidates: {enrichment.candidate_count}")
         print(f"Countries resolved: {enrichment.resolved_count}")
         print(f"Regions resolved: {enrichment.region_resolved_count}")
         print(f"Text observations: {analysis.observation_count}")
+
+        print(f"Excluded observations: {analysis.excluded_observation_count}")
+
+        print(f"Reconstructed observations: {analysis.reconstructed_observation_count}")
 
         print(f"Matched observations: {analysis.matched_observation_count}")
 
@@ -144,6 +169,7 @@ def main() -> None:
         print(f"Geographic text analysis: {analysis.execution_time_ms:.2f} ms")
 
         print(f"Total pipeline: {result.execution_time_ms:.2f} ms")
+
         print("Original candidate preservation: PASSED")
 
     finally:

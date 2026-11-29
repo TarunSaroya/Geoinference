@@ -46,6 +46,9 @@ class GeographicTextEvidence:
     matches: tuple[GeographicTextMatch, ...]
     classification: str
     geographic_relevance: str = "unassessed"
+    source_evidence_indices: tuple[int, ...] = ()
+    source_texts: tuple[str, ...] = ()
+    source_confidences: tuple[float, ...] = ()
 
     @property
     def match_count(self) -> int:
@@ -55,11 +58,28 @@ class GeographicTextEvidence:
     def has_matches(self) -> bool:
         return bool(self.matches)
 
+    @property
+    def evidence_indices(self) -> tuple[int, ...]:
+        return self.source_evidence_indices or (self.evidence_index,)
+
+    @property
+    def is_reconstructed(self) -> bool:
+        return len(self.evidence_indices) > 1
+
+
+@dataclass(frozen=True, slots=True)
+class ExcludedTextEvidence:
+    evidence_index: int
+    original_text: str
+    ocr_confidence: float
+    reason: str
+
 
 @dataclass(frozen=True, slots=True)
 class GeographicTextAnalysis:
     observations: tuple[GeographicTextEvidence, ...]
     execution_time_ms: float
+    excluded_observations: tuple[ExcludedTextEvidence, ...] = ()
 
     @property
     def observation_count(self) -> int:
@@ -72,3 +92,11 @@ class GeographicTextAnalysis:
     @property
     def total_matches(self) -> int:
         return sum(observation.match_count for observation in self.observations)
+
+    @property
+    def reconstructed_observation_count(self) -> int:
+        return sum(observation.is_reconstructed for observation in self.observations)
+
+    @property
+    def excluded_observation_count(self) -> int:
+        return len(self.excluded_observations)

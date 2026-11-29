@@ -19,14 +19,16 @@ class TextAnalyzer:
     }
 
     UI_PATTERNS = (
-        r"^round\s\*\d+$",
+        r"^round\s*\d+$",
         r"^\d+/\d+$",
-        r"^\d[\d,.]\*$",
+        r"^\d[\d,.]*$",
         r"^map\s+data\b",
-        r"^terms?\b.\*\buse$",
-        r"^termi\b.\*\buse$",
+        r"^terms?\b.*\buse$",
+        r"^termi\b.*\buse$",
         r"^place\s+your\s+pin\b",
-        r"^0l\s+use$",
+        r"^[0o]l\s+use$",
+        r"^[©(c)\s\d]*\d{4,5}\s+google\b",
+        r"^google\s+\d{4,5}$",
     )
 
     def analyze(self, evidence: Evidence) -> Evidence:
@@ -34,7 +36,7 @@ class TextAnalyzer:
             return evidence
 
         text = str(evidence.value).strip()
-        normalized = re.sub(r"\s+", " ", text.lower())
+        normalized = re.sub(r"\s+", " ", text.casefold())
 
         if not normalized:
             return self._classify(
@@ -44,12 +46,12 @@ class TextAnalyzer:
                 "OCR returned empty text.",
             )
 
-        if self._looks_like_ui(normalized):
+        if self.looks_like_ui(normalized):
             return self._classify(
                 evidence,
                 "ui_text",
                 "none",
-                "Text matches GeoGuessr or map interface text.",
+                "Text matches known interface or copyright text.",
             )
 
         if evidence.confidence < 0.10:
@@ -65,26 +67,26 @@ class TextAnalyzer:
                 evidence,
                 "noise",
                 "none",
-                "OCR output appears too noisy to provide reliable geographic evidence.",
+                "OCR output appears too noisy for geographic use.",
             )
 
         return self._classify(
             evidence,
             "possible_location_text",
             "potential",
-            "Text is not recognized as interface text and may contain "
-            "location, language, or regional information.",
+            "Text may contain geographic or linguistic information.",
         )
 
     @classmethod
-    def _looks_like_ui(cls, text: str) -> bool:
+    def looks_like_ui(cls, text: str) -> bool:
+        text = re.sub(r"\s+", " ", text.casefold()).strip()
+
         if text in cls.UI_TERMS:
             return True
 
         if any(re.match(pattern, text) for pattern in cls.UI_PATTERNS):
             return True
 
-        # OCR frequently corrupts short UI words such as TOTAL.
         if len(text) <= 8:
             for term in cls.UI_TERMS:
                 similarity = SequenceMatcher(
@@ -101,6 +103,7 @@ class TextAnalyzer:
     @staticmethod
     def _looks_like_noise(text: str, confidence: float) -> bool:
         letters = [character for character in text if character.isalpha()]
+
         digits = [character for character in text if character.isdigit()]
 
         if not letters:
