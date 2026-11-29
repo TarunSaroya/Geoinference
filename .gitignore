@@ -43,6 +43,7 @@ data/evaluation/images/
 data/knowledge/boundaries/
 data/knowledge/sources/
 data/knowledge/countries/
+data/knowledge/gazetteer/
 
 # Generated Reports
 reports/benchmarks/

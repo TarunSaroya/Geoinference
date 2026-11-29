@@ -12,7 +12,10 @@ from src.knowledge.geographic_profile import (
 
 class KnowledgeRepository:
     def __init__(self) -> None:
-        self._countries: dict[str, CountryProfile] = {}
+        self._countries: dict[
+            str,
+            CountryProfile,
+        ] = {}
 
     def add_country(
         self,
@@ -28,6 +31,10 @@ class KnowledgeRepository:
         country_code: str,
     ) -> CountryProfile | None:
         return self._countries.get(country_code.strip().upper())
+
+    @property
+    def countries(self) -> tuple[CountryProfile, ...]:
+        return tuple(self._countries.values())
 
     @property
     def country_count(self) -> int:
@@ -68,11 +75,16 @@ class KnowledgeRepository:
 
             attributes = []
 
-            for item in payload.get("attributes", []):
+            for item in payload.get(
+                "attributes",
+                [],
+            ):
+                source_data = item["source"]
+
                 source = KnowledgeSource(
-                    name=item["source"]["name"],
-                    url=item["source"]["url"],
-                    version=item["source"].get("version"),
+                    name=source_data["name"],
+                    url=source_data["url"],
+                    version=source_data.get("version"),
                 )
 
                 attributes.append(
