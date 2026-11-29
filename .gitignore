@@ -1,3 +1,4 @@
+
 # Python
 __pycache__/
 *.py[cod]
@@ -37,6 +38,12 @@ data/raw/
 data/processed/
 data/retrieval/
 data/evaluation/images/
+
+# Geographic Knowledge
+data/knowledge/boundaries/
+data/knowledge/sources/
+data/knowledge/countries/
+data/knowledge/gazetteer/
 
 # Generated Reports
 reports/benchmarks/
