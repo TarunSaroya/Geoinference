@@ -13,6 +13,9 @@ class TextContextAnalyzer:
 
     Contextual exclusions are based on combinations of textual
     and spatial signals rather than individual geographic words.
+
+    Suppressed geographic interpretations do not remove the
+    original OCR evidence from the application.
     """
 
     CAMERA_BRANDS = frozenset(
@@ -76,6 +79,27 @@ class TextContextAnalyzer:
         "toward",
     )
 
+    COMMERCIAL_SUFFIXES = (
+        "fashion store",
+        "clothing store",
+        "jewelry store",
+        "jewellery store",
+        "gift shop",
+        "coffee shop",
+        "furniture store",
+        "beauty salon",
+        "travel agency",
+        "car rental",
+        "real estate agency",
+        "insurance agency",
+    )
+
+    SPEED_OVERLAY_PATTERN = re.compile(
+        r"\d{1,3}(?:[.,]\d{1,2})?\s*"
+        r"(?:km\s*/?\s*h|kmph|kph|mph|km\s*l\s*h)",
+        flags=re.IGNORECASE,
+    )
+
     @staticmethod
     def edge_band(evidence: Evidence) -> str | None:
         bounds = TextBounds.from_location(evidence.location)
@@ -130,6 +154,9 @@ class TextContextAnalyzer:
             return None
 
         if edge_band in {"top", "bottom"}:
+            if self.SPEED_OVERLAY_PATTERN.fullmatch(text.strip()):
+                return "Probable camera speed overlay."
+
             camera_reason = self._camera_overlay_reason(normalized)
 
             if camera_reason is not None:
@@ -157,11 +184,8 @@ class TextContextAnalyzer:
             return "Probable camera microphone-status overlay."
 
         has_brand = bool(tokens & self.CAMERA_BRANDS)
-
         has_direction = bool(tokens & self.CAMERA_DIRECTIONS)
-
         has_resolution = bool(tokens & self.CAMERA_RESOLUTIONS)
-
         has_qualifier = bool(tokens & self.MODEL_QUALIFIERS)
 
         has_model = any(
@@ -198,21 +222,34 @@ class TextContextAnalyzer:
 
         return False
 
+    def _has_commercial_context(
+        self,
+        context: str,
+        phrase: str,
+    ) -> bool:
+        if not phrase or context == phrase:
+            return False
+
+        return any(
+            context == f"{phrase} {suffix}" for suffix in self.COMMERCIAL_SUFFIXES
+        )
+
     def alias_suppression_reason(
         self,
         context_text: str,
         match: GeographicTextMatch,
     ) -> str | None:
         """
-        Suppress unsupported single-word, alias-only locality
-        matches embedded within longer text.
+        Suppress unsupported locality interpretations.
 
-        Preserve primary names, standalone names, geographic
-        name interpretations and truncated searches.
+        Preserve explicit geographic references, geographic-name
+        interpretations and truncated searches.
+
+        Commercial-context suppression is intentionally limited
+        to complete phrases with specific commercial suffixes.
         """
 
         phrase = normalize_place_name(match.matched_text)
-
         context = normalize_place_name(context_text)
 
         if not phrase or not context:
@@ -226,6 +263,15 @@ class TextContextAnalyzer:
 
         if match.truncated:
             return None
+
+        if self._has_geographic_prefix(context, phrase):
+            return None
+
+        if self._has_commercial_context(context, phrase):
+            return (
+                "Locality name occurs within a probable "
+                "commercial name without explicit geographic context."
+            )
 
         if len(phrase.split()) != 1:
             return None
@@ -243,9 +289,6 @@ class TextContextAnalyzer:
         )
 
         if has_primary_name:
-            return None
-
-        if self._has_geographic_prefix(context, phrase):
             return None
 
         return (
