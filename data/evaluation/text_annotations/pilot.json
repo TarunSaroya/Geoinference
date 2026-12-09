@@ -1,0 +1,499 @@
+
+{
+  "schema_version": 1,
+  "dataset_type": "geographic_text_annotation",
+  "source_manifest": "data/evaluation/manifest.csv",
+  "source_split": "development",
+  "path_base": "repository_root",
+  "sample_count": 8,
+  "records": [
+    {
+      "image_id": "mapillary_1519951743115482",
+      "image_path": "data/evaluation/images/mapillary_1519951743115482.jpg",
+      "annotation_status": "review_required",
+      "text_regions": [
+        {
+          "transcription": "INDIA",
+          "bbox": [0.677, 0.406, 0.722, 0.451],
+          "legibility": "clear",
+          "role": "government_vehicle",
+          "script": "Latin",
+          "geographic_use": "direct",
+          "referents": [
+            {
+              "text": "INDIA",
+              "entity_type": "country",
+              "name": "India",
+              "country_code": "IN",
+              "relationship": "institutional_affiliation"
+            }
+          ],
+          "notes": "Visible country name on government vehicle."
+        },
+        {
+          "transcription": "भारत सरकार",
+          "bbox": [0.568, 0.476, 0.713, 0.524],
+          "legibility": "clear",
+          "role": "government_vehicle",
+          "script": "Devanagari",
+          "geographic_use": "direct",
+          "referents": [
+            {
+              "text": "भारत",
+              "entity_type": "country",
+              "name": "India",
+              "country_code": "IN",
+              "relationship": "institutional_affiliation"
+            }
+          ],
+          "notes": "Government of India. Text is interrupted by vehicle hardware."
+        },
+        {
+          "transcription": "गृहमंत्रालय",
+          "bbox": [0.611, 0.587, 0.697, 0.638],
+          "legibility": "clear",
+          "role": "government_vehicle",
+          "script": "Devanagari",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Ministry of Home Affairs."
+        },
+        {
+          "transcription": "DDPAI mola N3 Pro Front",
+          "bbox": [0.005, 0.906, 0.282, 0.949],
+          "legibility": "clear",
+          "role": "camera_overlay",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Dashcam manufacturer, model and camera direction."
+        },
+        {
+          "transcription": "2026-01-28 15:45:50 5.9km/h",
+          "bbox": [0.005, 0.951, 0.339, 0.991],
+          "legibility": "clear",
+          "role": "camera_overlay",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Timestamp and vehicle speed."
+        },
+        {
+          "transcription": "STOP",
+          "bbox": [0.187, 0.459, 0.216, 0.513],
+          "legibility": "clear",
+          "role": "vehicle_instruction",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": ""
+        },
+        {
+          "transcription": "HORN",
+          "bbox": [0.216, 0.445, 0.249, 0.501],
+          "legibility": "clear",
+          "role": "vehicle_instruction",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": ""
+        },
+        {
+          "transcription": "PLEASE",
+          "bbox": [0.303, 0.435, 0.338, 0.501],
+          "legibility": "clear",
+          "role": "vehicle_instruction",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": ""
+        },
+        {
+          "transcription": "DISTANCE",
+          "bbox": [0.303, 0.499, 0.345, 0.577],
+          "legibility": "clear",
+          "role": "vehicle_instruction",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": ""
+        }
+      ],
+      "image_notes": "Strong country-level institutional evidence. No verified city-level reference. Selective annotation; other small vehicle lettering and distant signs require review."
+    },
+    {
+      "image_id": "mapillary_2791779570975743",
+      "image_path": "data/evaluation/images/mapillary_2791779570975743.jpg",
+      "annotation_status": "review_required",
+      "text_regions": [
+        {
+          "transcription": "BAN PHAN FAH",
+          "bbox": [0.137, 0.428, 0.239, 0.452],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "uncertain",
+          "referents": [],
+          "notes": "Restaurant name. No independently verified geographic referent."
+        },
+        {
+          "transcription": "THAI RESTAURANT",
+          "bbox": [0.145, 0.505, 0.218, 0.524],
+          "legibility": "clear",
+          "role": "business_description",
+          "script": "Latin",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Cuisine description does not establish restaurant location."
+        },
+        {
+          "transcription": "จอดรถในร้าน ได้เลยครับ",
+          "bbox": [0.195, 0.656, 0.277, 0.702],
+          "legibility": "clear",
+          "role": "parking_instruction",
+          "script": "Thai",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Thai-language parking instruction. Useful language evidence but not a place name."
+        },
+        {
+          "transcription": "",
+          "bbox": [0.189, 0.571, 0.309, 0.647],
+          "legibility": "partial",
+          "role": "advertisement",
+          "script": "Thai",
+          "geographic_use": "uncertain",
+          "referents": [],
+          "notes": "Additional Thai restaurant advertisement. Full transcription requires review."
+        }
+      ],
+      "image_notes": "Business name and Thai-language evidence. Small address and contact lettering on restaurant signs requires further inspection."
+    },
+    {
+      "image_id": "mapillary_1857604027772631",
+      "image_path": "data/evaluation/images/mapillary_1857604027772631.jpg",
+      "annotation_status": "review_required",
+      "text_regions": [
+        {
+          "transcription": "Mulberry",
+          "bbox": [0.475, 0.425, 0.554, 0.46],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Fashion storefront brand, not an explicit locality reference."
+        },
+        {
+          "transcription": "FURLA",
+          "bbox": [0.567, 0.309, 0.635, 0.344],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "International fashion brand."
+        },
+        {
+          "transcription": "MYER",
+          "bbox": [0.056, 0.429, 0.148, 0.467],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Potential commercial-distribution evidence. No explicit place name."
+        },
+        {
+          "transcription": "URLA",
+          "bbox": [0.773, 0.236, 0.846, 0.277],
+          "legibility": "partial",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Partially occluded second FURLA storefront sign."
+        }
+      ],
+      "image_notes": "Commercial names dominate the readable text. No verified explicit geographic place reference."
+    },
+    {
+      "image_id": "mapillary_1228774055634821",
+      "image_path": "data/evaluation/images/mapillary_1228774055634821.jpg",
+      "annotation_status": "review_required",
+      "text_regions": [
+        {
+          "transcription": "SHARED ZONE",
+          "bbox": [0.663, 0.782, 0.701, 0.816],
+          "legibility": "clear",
+          "role": "traffic_instruction",
+          "script": "Latin",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Two-line road sign. Potential traffic-convention evidence, not a place name."
+        },
+        {
+          "transcription": "SHARED ZONE",
+          "bbox": [0.89, 0.829, 0.947, 0.883],
+          "legibility": "clear",
+          "role": "traffic_instruction",
+          "script": "Latin",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Second physical instance of the same two-line road sign."
+        },
+        {
+          "transcription": "Business Relocations Lt",
+          "bbox": [0.831, 0.71, 1.0, 0.741],
+          "legibility": "partial",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "uncertain",
+          "referents": [],
+          "notes": "Vehicle lettering partly obscured and cropped."
+        }
+      ],
+      "image_notes": "Multiline road signs expose a limitation of horizontal OCR grouping. Generic traffic text may still be useful to a traffic-convention model."
+    },
+    {
+      "image_id": "mapillary_1693568461349444",
+      "image_path": "data/evaluation/images/mapillary_1693568461349444.jpg",
+      "annotation_status": "review_required",
+      "text_regions": [
+        {
+          "transcription": "blackstone",
+          "bbox": [0.829, 0.14, 0.885, 0.176],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Commercial billboard name."
+        },
+        {
+          "transcription": "Reviving Jozi",
+          "bbox": [0.893, 0.154, 0.962, 0.193],
+          "legibility": "clear",
+          "role": "advertisement",
+          "script": "Latin",
+          "geographic_use": "direct",
+          "referents": [
+            {
+              "text": "Jozi",
+              "entity_type": "populated_place",
+              "name": "Johannesburg",
+              "country_code": "ZA",
+              "relationship": "referenced_location"
+            }
+          ],
+          "notes": "Jozi is a Johannesburg nickname. Transcription and referent require reviewer confirmation."
+        },
+        {
+          "transcription": "since 1989",
+          "bbox": [0.899, 0.188, 0.957, 0.221],
+          "legibility": "clear",
+          "role": "advertisement",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Establishment date."
+        },
+        {
+          "transcription": "CAPITEC",
+          "bbox": [0.517, 0.51, 0.571, 0.537],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Potential geographic commercial-distribution evidence."
+        },
+        {
+          "transcription": "EZIBET",
+          "bbox": [0.212, 0.438, 0.278, 0.469],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "uncertain",
+          "referents": [],
+          "notes": "Commercial brand."
+        },
+        {
+          "transcription": "EZIBET",
+          "bbox": [0.267, 0.475, 0.313, 0.495],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "uncertain",
+          "referents": [],
+          "notes": "Second visible brand instance."
+        },
+        {
+          "transcription": "Rewards that go the extra mile.",
+          "bbox": [0.233, 0.624, 0.316, 0.659],
+          "legibility": "clear",
+          "role": "advertisement",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Generic advertising slogan."
+        }
+      ],
+      "image_notes": "Potential city nickname reference and commercial-distribution evidence. Other small signs and billboard text require review."
+    },
+    {
+      "image_id": "mapillary_1285647622794265",
+      "image_path": "data/evaluation/images/mapillary_1285647622794265.jpg",
+      "annotation_status": "review_required",
+      "text_regions": [
+        {
+          "transcription": "VARDONI",
+          "bbox": [0.174, 0.43, 0.223, 0.465],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "uncertain",
+          "referents": [],
+          "notes": "Storefront lettering; spelling requires confirmation."
+        },
+        {
+          "transcription": "BU",
+          "bbox": [0.475, 0.492, 0.503, 0.524],
+          "legibility": "partial",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "uncertain",
+          "referents": [],
+          "notes": "Partially readable yellow storefront lettering."
+        },
+        {
+          "transcription": "MIC OFF/NV",
+          "bbox": [0.653, 0.969, 0.759, 0.998],
+          "legibility": "clear",
+          "role": "camera_overlay",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Camera microphone status."
+        },
+        {
+          "transcription": "BLACKVUE DR900S-1CH/UHD",
+          "bbox": [0.772, 0.969, 0.986, 0.998],
+          "legibility": "clear",
+          "role": "camera_overlay",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Camera brand, model and resolution."
+        }
+      ],
+      "image_notes": "No verified explicit geographic referent. Small storefront lettering and street signs require closer review."
+    },
+    {
+      "image_id": "mapillary_928098629578503",
+      "image_path": "data/evaluation/images/mapillary_928098629578503.jpg",
+      "annotation_status": "review_required",
+      "text_regions": [
+        {
+          "transcription": "DDPAI mola N3 Pro Front",
+          "bbox": [0.005, 0.906, 0.282, 0.949],
+          "legibility": "clear",
+          "role": "camera_overlay",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Dashcam manufacturer, model and direction."
+        },
+        {
+          "transcription": "2026-01-27 15:22:52 41.3km/h",
+          "bbox": [0.005, 0.951, 0.35, 0.991],
+          "legibility": "clear",
+          "role": "camera_overlay",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Timestamp and vehicle speed."
+        },
+        {
+          "transcription": "",
+          "bbox": [0.334, 0.416, 0.357, 0.453],
+          "legibility": "unreadable",
+          "role": "road_sign",
+          "script": "unknown",
+          "geographic_use": "uncertain",
+          "referents": [],
+          "notes": "Distant green road sign."
+        }
+      ],
+      "image_notes": "Negative-control candidate for readable geographic text. Distant road signs may contain useful but unreadable information."
+    },
+    {
+      "image_id": "mapillary_152014600196955",
+      "image_path": "data/evaluation/images/mapillary_152014600196955.jpg",
+      "annotation_status": "review_required",
+      "text_regions": [
+        {
+          "transcription": "Jewelry Hous",
+          "bbox": [0.151, 0.359, 0.251, 0.389],
+          "legibility": "partial",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "none",
+          "referents": [],
+          "notes": "Final lettering obscured by adjacent sign."
+        },
+        {
+          "transcription": "watsons",
+          "bbox": [0.381, 0.326, 0.655, 0.387],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Latin",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Commercial brand with multinational distribution."
+        },
+        {
+          "transcription": "치과",
+          "bbox": [0.429, 0.147, 0.496, 0.189],
+          "legibility": "clear",
+          "role": "business_description",
+          "script": "Hangul",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Korean text meaning dental clinic."
+        },
+        {
+          "transcription": "치과",
+          "bbox": [0.571, 0.149, 0.639, 0.19],
+          "legibility": "clear",
+          "role": "business_description",
+          "script": "Hangul",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Second dental clinic sign."
+        },
+        {
+          "transcription": "T. 777-2510",
+          "bbox": [0.574, 0.188, 0.641, 0.211],
+          "legibility": "clear",
+          "role": "contact_information",
+          "script": "Latin",
+          "geographic_use": "uncertain",
+          "referents": [],
+          "notes": "Local telephone number without a visible international country code."
+        },
+        {
+          "transcription": "덕수치과",
+          "bbox": [0.781, 0.312, 0.895, 0.36],
+          "legibility": "clear",
+          "role": "business_name",
+          "script": "Hangul",
+          "geographic_use": "indirect",
+          "referents": [],
+          "notes": "Dental clinic name. Spelling requires reviewer confirmation."
+        }
+      ],
+      "image_notes": "Strong Korean-language evidence. Additional multilingual storefront text and promotional lettering remain unannotated."
+    }
+  ]
+}
