@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from src.core.evidence import Evidence
 from src.core.geographic_candidate import GeographicCandidate
@@ -8,6 +8,7 @@ from src.core.result import ExtractorResult
 from src.knowledge.candidate_enricher import CandidateEnrichmentResult
 from src.knowledge.geographic_text_evidence import GeographicTextAnalysis
 from src.reasoning.hypothesis import LocationHypothesis
+from src.reasoning.observation import GeographicObservationSet
 from src.reasoning.reasoning_result import ReasoningResult
 
 
@@ -25,6 +26,12 @@ class ApplicationResult:
 
     reasoning_result: ReasoningResult | None = None
 
+    geographic_observations: GeographicObservationSet = field(
+        default_factory=GeographicObservationSet
+    )
+
+    observation_building_time_ms: float = 0.0
+
     @property
     def successful_extractors(self) -> int:
         return sum(result.success for result in self.extractor_results)
@@ -40,6 +47,18 @@ class ApplicationResult:
     @property
     def meta_count(self) -> int:
         return len(self.geographic_metas)
+
+    @property
+    def observation_count(self) -> int:
+        return self.geographic_observations.observation_count
+
+    @property
+    def eligible_observation_count(self) -> int:
+        return self.geographic_observations.eligible_count
+
+    @property
+    def observation_family_counts(self) -> dict[str, int]:
+        return self.geographic_observations.family_counts
 
     @property
     def enriched_candidate_count(self) -> int:

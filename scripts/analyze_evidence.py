@@ -15,6 +15,21 @@ from src.reasoning.configuration import ReasoningConfiguration
 from src.reasoning.relevance import EvidenceRelevanceEvaluator
 
 
+def restore_configuration(
+    report: dict,
+) -> ReasoningConfiguration:
+    parameters = dict(report["reasoning_configuration"])
+
+    # Reports generated before entity-aware reliability was
+    # introduced must retain their original scoring behavior.
+    parameters.setdefault(
+        "enable_entity_aware_reliability",
+        False,
+    )
+
+    return ReasoningConfiguration(**parameters)
+
+
 def restore_observation(
     data: dict,
 ) -> GeographicTextEvidence:
@@ -61,6 +76,42 @@ def restore_observation(
     )
 
 
+def collect_interpretations(
+    match: GeographicTextMatch,
+) -> list[
+    tuple[
+        str,
+        str,
+        tuple[str, ...],
+        GeographicPlace | None,
+        str,
+    ]
+]:
+    interpretations = [
+        (
+            place.name,
+            place.country_code,
+            (place.name, place.ascii_name),
+            place,
+            "populated_place",
+        )
+        for place in match.places
+    ]
+
+    interpretations.extend(
+        (
+            name.name,
+            name.country_code,
+            (name.name,),
+            None,
+            name.entity_type,
+        )
+        for name in match.geographic_names
+    )
+
+    return interpretations
+
+
 def nearest_candidate(
     candidates: list[dict],
     latitude: float,
@@ -89,13 +140,15 @@ def analyze_report(
     report: dict,
     verbose: bool,
 ) -> None:
-    configuration = ReasoningConfiguration(**report["reasoning_configuration"])
+    configuration = restore_configuration(report)
 
     evaluator = EvidenceRelevanceEvaluator(configuration)
 
     counts = Counter()
     rejection_reasons = Counter()
     exclusion_reasons = Counter()
+    entity_type_counts = Counter()
+    accepted_entity_types = Counter()
 
     raw_reliabilities = []
     accepted_reliabilities = []
@@ -104,6 +157,8 @@ def analyze_report(
     matched_image_summaries = []
 
     print("=== EVIDENCE DIAGNOSTIC CONFIGURATION ===")
+
+    print(f"Entity-aware reliability: {configuration.enable_entity_aware_reliability}")
 
     print(f"Minimum reliability: {configuration.minimum_reliability}")
 
@@ -115,6 +170,13 @@ def analyze_report(
 
     print(f"Single-word factor: {configuration.single_word_factor}")
 
+    print(f"Country single-word factor: {configuration.country_single_word_factor}")
+
+    print(
+        "Administrative single-word factor: "
+        f"{configuration.administrative_single_word_factor}"
+    )
+
     print(f"Truncation factor: {configuration.truncated_match_factor}")
 
     for record in report["records"]:
@@ -124,7 +186,6 @@ def analyze_report(
         text_analysis = evidence["text_analysis"]
 
         candidates = record["prediction"]["candidates"]
-
         ground_truth = record["ground_truth"]
 
         observations = [
@@ -146,6 +207,9 @@ def analyze_report(
         if observations:
             counts["images_with_eligible_text"] += 1
 
+        if evidence["has_usable_support"]:
+            counts["images_with_usable_support"] += 1
+
         matched = [observation for observation in observations if observation.matches]
 
         if not matched:
@@ -154,7 +218,6 @@ def analyze_report(
         counts["matched_images"] += 1
 
         image_counts = Counter()
-
         image_max_reliability = 0.0
 
         print()
@@ -183,7 +246,7 @@ def analyze_report(
         print(f"Matched observations: {len(matched)}")
 
         print(
-            f"Recorded maximum support: "
+            "Recorded maximum support: "
             f"{evidence['maximum_unit_strength_support']:.12g}"
         )
 
@@ -226,25 +289,7 @@ def analyze_report(
                     f"truncated={match.truncated}"
                 )
 
-                interpretations = [
-                    (
-                        place.name,
-                        place.country_code,
-                        (place.name, place.ascii_name),
-                        place,
-                    )
-                    for place in match.places
-                ]
-
-                interpretations.extend(
-                    (
-                        name.name,
-                        name.country_code,
-                        (name.name,),
-                        None,
-                    )
-                    for name in match.geographic_names
-                )
+                interpretations = collect_interpretations(match)
 
                 results = []
 
@@ -253,15 +298,19 @@ def analyze_report(
                     country,
                     primary_names,
                     place,
+                    entity_type,
                 ) in interpretations:
                     reliability = evaluator.evaluate(
                         observation,
                         match,
                         primary_names=primary_names,
+                        entity_type=entity_type,
                     )
 
                     counts["interpretations"] += 1
                     image_counts["interpretations"] += 1
+
+                    entity_type_counts[entity_type] += 1
 
                     raw_reliabilities.append(reliability.reliability)
 
@@ -273,6 +322,8 @@ def analyze_report(
                     if reliability.accepted:
                         counts["accepted"] += 1
                         image_counts["accepted"] += 1
+
+                        accepted_entity_types[entity_type] += 1
 
                         accepted_reliabilities.append(reliability.reliability)
 
@@ -314,6 +365,7 @@ def analyze_report(
                             rank,
                             distance,
                             truth_distance,
+                            entity_type,
                         )
                     )
 
@@ -333,10 +385,13 @@ def analyze_report(
                     rank,
                     distance,
                     truth_distance,
+                    entity_type,
                 ) in displayed:
                     status = "ACCEPTED" if reliability.accepted else "REJECTED"
 
                     print(f"    [{status}] {name} ({country})")
+
+                    print(f"      Entity type: {entity_type}")
 
                     print(f"      Reliability: {reliability.reliability:.8f}")
 
@@ -348,7 +403,21 @@ def analyze_report(
                         f"name={reliability.name_factor:.4f}, "
                         f"phrase={reliability.phrase_factor:.4f}, "
                         f"truncation="
-                        f"{reliability.truncation_factor:.4f}"
+                        f"{reliability.truncated_match_factor:.4f}"
+                        if hasattr(
+                            reliability,
+                            "truncated_match_factor",
+                        )
+                        else (
+                            f"      Factors: "
+                            f"OCR={reliability.ocr_confidence:.4f}, "
+                            f"ambiguity="
+                            f"{reliability.ambiguity_factor:.4f}, "
+                            f"name={reliability.name_factor:.4f}, "
+                            f"phrase={reliability.phrase_factor:.4f}, "
+                            f"truncation="
+                            f"{reliability.truncation_factor:.4f}"
+                        )
                     )
 
                     print(f"      Reason: {reliability.reason}")
@@ -370,11 +439,11 @@ def analyze_report(
         if image_counts["accepted"]:
             counts["images_with_accepted_interpretations"] += 1
 
-        if evidence["has_usable_support"]:
-            counts["images_with_usable_support"] += 1
-
         if image_counts["accepted"] and not evidence["has_usable_support"]:
             counts["accepted_but_no_usable_support"] += 1
+
+        if evidence["has_usable_support"] and not image_counts["accepted"]:
+            counts["support_without_accepted_interpretation"] += 1
 
         print("\nRecorded scorer decisions:")
 
@@ -393,7 +462,7 @@ def analyze_report(
         matched_image_summaries.append(
             {
                 "image_id": record["image_id"],
-                "interpretations": (image_counts["interpretations"]),
+                "interpretations": image_counts["interpretations"],
                 "accepted": image_counts["accepted"],
                 "rejected": image_counts["rejected"],
                 "max_reliability": image_max_reliability,
@@ -449,8 +518,14 @@ def analyze_report(
             "interpretations",
             "Total interpretations",
         ),
-        ("accepted", "Accepted interpretations"),
-        ("rejected", "Rejected interpretations"),
+        (
+            "accepted",
+            "Accepted interpretations",
+        ),
+        (
+            "rejected",
+            "Rejected interpretations",
+        ),
         (
             "images_with_accepted_interpretations",
             "Images with accepted interpretations",
@@ -463,10 +538,28 @@ def analyze_report(
             "accepted_but_no_usable_support",
             "Images accepted but without usable support",
         ),
+        (
+            "support_without_accepted_interpretation",
+            "Matched images with support but no accepted interpretation",
+        ),
     )
 
     for key, label in summary_fields:
         print(f"{label}: {counts[key]}")
+
+    print()
+    print("=== ENTITY TYPE SUMMARY ===")
+
+    for entity_type in sorted(entity_type_counts):
+        total = entity_type_counts[entity_type]
+        accepted = accepted_entity_types[entity_type]
+
+        print(
+            f"{entity_type} | "
+            f"total={total} | "
+            f"accepted={accepted} | "
+            f"rejected={total - accepted}"
+        )
 
     if raw_reliabilities:
         print()
@@ -523,7 +616,7 @@ def analyze_report(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Diagnose geographic evidence reliability"
+        description=("Diagnose geographic evidence reliability")
     )
 
     parser.add_argument(

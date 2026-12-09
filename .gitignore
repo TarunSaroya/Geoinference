@@ -1,4 +1,3 @@
-
 # Python
 __pycache__/
 *.py[cod]
@@ -46,7 +45,7 @@ data/knowledge/countries/
 data/knowledge/gazetteer/
 
 # Generated Reports
-reports/benchmarks/
+reports/
 
 # Jupyter
 .ipynb_checkpoints/

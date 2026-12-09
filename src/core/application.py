@@ -17,6 +17,13 @@ from src.extractors.scene import SceneExtractor
 from src.extractors.semantic_scene import SemanticSceneExtractor
 from src.extractors.wiring import WiringExtractor
 from src.reasoning.configuration import ReasoningConfiguration
+from src.reasoning.observation import (
+    GeographicObservation,
+    GeographicObservationSet,
+)
+from src.reasoning.observation_builder import (
+    GeographicObservationBuilder,
+)
 from src.reasoning.reranker import CandidateReranker
 
 
@@ -56,6 +63,8 @@ class Application:
 
         self.geographic_meta_store = GeographicMetaStore()
         self.geographic_meta_builder = GeographicMetaBuilder()
+
+        self.observation_builder = GeographicObservationBuilder()
 
         self.text_analyzer = TextAnalyzer()
 
@@ -97,19 +106,54 @@ class Application:
 
         results = self.pipeline.run(image)
 
-        for result in results:
+        observations: list[GeographicObservation] = []
+
+        evidence_offset = 0
+        meta_offset = 0
+
+        observation_time_ms = 0.0
+
+        for result_index, result in enumerate(results):
             evidence_items = self.evidence_builder.build(result)
+
+            analyzed_items = []
 
             for evidence in evidence_items:
                 analyzed_evidence = self.text_analyzer.analyze(evidence)
 
                 self.evidence_store.add(analyzed_evidence)
 
+                analyzed_items.append(analyzed_evidence)
+
             geographic_metas = self.geographic_meta_builder.build(result)
 
             self.geographic_meta_store.add_many(geographic_metas)
 
+            observation_start = perf_counter()
+
+            observation_set = self.observation_builder.build(
+                evidence=analyzed_items,
+                metas=geographic_metas,
+                extractor_result_index=result_index,
+                evidence_offset=evidence_offset,
+                meta_offset=meta_offset,
+            )
+
+            observations.extend(observation_set.observations)
+
+            observation_time_ms += (perf_counter() - observation_start) * 1000
+
+            evidence_offset += len(analyzed_items)
+
+            meta_offset += len(geographic_metas)
+
         evidence = tuple(self.evidence_store.get_all())
+
+        geographic_metas = tuple(self.geographic_meta_store.get_all())
+
+        geographic_observations = GeographicObservationSet(
+            observations=tuple(observations),
+        )
 
         print("Running geographic prediction")
 
@@ -155,13 +199,15 @@ class Application:
         return ApplicationResult(
             extractor_results=tuple(results),
             evidence=evidence,
-            geographic_metas=tuple(self.geographic_meta_store.get_all()),
+            geographic_metas=geographic_metas,
             geographic_prediction=geographic_prediction,
             execution_time_ms=execution_time,
             candidate_enrichment=candidate_enrichment,
             geographic_text_analysis=geographic_text_analysis,
             knowledge_loading_time_ms=knowledge_loading_time,
             reasoning_result=reasoning_result,
+            geographic_observations=geographic_observations,
+            observation_building_time_ms=observation_time_ms,
         )
 
     def close(self) -> None:
