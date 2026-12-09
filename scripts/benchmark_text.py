@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+import os
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +19,10 @@ from src.evaluation.text_prediction_adapter import (
     TextPredictionBundle,
 )
 from src.reasoning.configuration import ReasoningConfiguration
+from src.services.ocr_configuration import (
+    OCR_PROFILES,
+    get_ocr_configuration,
+)
 
 
 def format_rate(value: float | None) -> str:
@@ -26,6 +31,12 @@ def format_rate(value: float | None) -> str:
 
 def print_summary(report: dict[str, Any]) -> None:
     print("\n=== GEOGRAPHIC TEXT BENCHMARK ===")
+
+    configuration = report["configuration"]
+
+    print(f"OCR profile: {configuration['ocr_profile']}")
+    print(f"OCR languages: {configuration['ocr_languages']}")
+    print(f"Preprocessing: {configuration['ocr_preprocessing']}")
 
     print(f"Mode: {report['evaluation_mode']}")
     print(f"Total samples: {report['total_samples']}")
@@ -175,6 +186,12 @@ def main() -> None:
     )
 
     parser.add_argument(
+        "--ocr-profile",
+        choices=tuple(OCR_PROFILES),
+        default="baseline",
+    )
+
+    parser.add_argument(
         "--diagnostic",
         action="store_true",
     )
@@ -184,7 +201,7 @@ def main() -> None:
         action="store_true",
         help=(
             "Assert that verified annotations exhaustively "
-            "cover the evaluated text and geographic entities."
+            "cover evaluated text and geographic entities."
         ),
     )
 
@@ -217,8 +234,10 @@ def main() -> None:
 
     manifest_hash = hashlib.sha256(dataset.source_manifest.read_bytes()).hexdigest()
 
-    # Import heavy inference dependencies only after
-    # annotation validation has succeeded.
+    ocr_configuration = get_ocr_configuration(args.ocr_profile)
+
+    os.environ["GEOINFERENCE_OCR_PROFILE"] = ocr_configuration.profile
+
     import cv2
 
     from src.core.application import Application
@@ -287,9 +306,13 @@ def main() -> None:
         "manifest_sha256": manifest_hash,
         "timestamp": timestamp.isoformat(),
         "top_k": args.top_k,
-        "ocr_languages": ["en"],
+        "ocr_profile": ocr_configuration.profile,
+        "ocr_languages": list(ocr_configuration.languages),
+        "ocr_preprocessing": (ocr_configuration.preprocessing),
+        "ocr_gpu": ocr_configuration.gpu,
+        "ocr_configuration": asdict(ocr_configuration),
         "reasoning_configuration": asdict(configuration),
-        "application_initialization_ms": initialization_time,
+        "application_initialization_ms": (initialization_time),
         "complete_annotations_asserted": (args.confirm_complete_annotations),
         "matching_policy": "one_to_one_axis_aligned_iou",
         "recognition_normalization": "NFC_whitespace",
@@ -304,6 +327,7 @@ def main() -> None:
     filename = (
         f"text_{dataset.source_split}_"
         f"{report['evaluation_mode']}_"
+        f"{ocr_configuration.profile}_"
         f"{timestamp.strftime('%Y%m%d_%H%M%S_%f')}.json"
     )
 
