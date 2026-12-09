@@ -19,6 +19,8 @@ class ExplanationGenerator:
             f"GeoCLIP score: {hypothesis.original_score:.6f}",
             (f"Baseline log score: {hypothesis.baseline_log_score:.6f}"),
             (f"Evidence support: {hypothesis.evidence_support:.6f}"),
+            f"Text support: {hypothesis.text_support:.6f}",
+            (f"Attribute support: {hypothesis.attribute_support:.6f}"),
             f"Fused score: {hypothesis.fused_score:.6f}",
             "",
             "Evidence contributions:",
@@ -65,7 +67,41 @@ class ExplanationGenerator:
                 ]
             )
 
+        lines.extend(
+            [
+                "",
+                "Geographic attribute contributions:",
+            ]
+        )
+
+        if not hypothesis.attribute_contributions:
+            lines.append("  No eligible geographic attribute clues available.")
+
+        for contribution in hypothesis.attribute_contributions:
+            lines.extend(
+                [
+                    (f"  Attribute: {contribution.attribute}"),
+                    f"    Value: {contribution.value}",
+                    (f"    Observation: {contribution.observation_id}"),
+                    (f"    Evidence indices: {contribution.evidence_indices}"),
+                    (f"    Correlation group: {contribution.correlation_id}"),
+                    (f"    Compatibility: {contribution.compatibility:.6f}"),
+                    (f"    Reliability: {contribution.reliability:.6f}"),
+                    f"    Weight: {contribution.weight:.6f}",
+                    f"    Applied: {contribution.applied}",
+                    (f"    Score contribution: {contribution.score_delta:+.6f}"),
+                    f"    Decision: {contribution.reason}",
+                ]
+            )
+
+            for source in contribution.sources:
+                lines.append(f"    Knowledge source: {source.name} ({source.url})")
+
+                if source.version is not None:
+                    lines.append(f"    Knowledge version: {source.version}")
+
         lines.append("")
+
         lines.append(
             "Fused scores are heuristic scores, "
             "not calibrated geographic probabilities."
@@ -77,10 +113,15 @@ class ExplanationGenerator:
         self,
         result: ReasoningResult,
     ) -> str:
+        configuration = result.configuration
+
         lines = [
             f"Candidates evaluated: {result.candidate_count}",
             f"Fusion strength: {result.fusion_strength:.3f}",
             f"Score type: {result.score_type}",
+            (f"Geographic text enabled: {configuration.enable_geographic_text}"),
+            (f"Writing scripts enabled: {configuration.enable_scripts}"),
+            (f"Geographic identifiers enabled: {configuration.enable_identifiers}"),
             (f"Candidates changing rank: {result.changed_candidate_count}"),
             (f"Top candidate changed: {result.top_candidate_changed}"),
             (f"Reasoning execution: {result.execution_time_ms:.2f} ms"),
@@ -95,6 +136,20 @@ class ExplanationGenerator:
             )
 
         if best is not None:
-            lines.append(f"Fused location: {best.country_name}, {best.region_name}")
+            lines.extend(
+                [
+                    (f"Fused location: {best.country_name}, {best.region_name}"),
+                    (f"Best candidate text support: {best.text_support:.6f}"),
+                    (f"Best candidate attribute support: {best.attribute_support:.6f}"),
+                    (
+                        f"Applied text contributions: "
+                        f"{best.applied_text_contribution_count}"
+                    ),
+                    (
+                        f"Applied attribute contributions: "
+                        f"{best.applied_attribute_contribution_count}"
+                    ),
+                ]
+            )
 
         return "\n".join(lines)

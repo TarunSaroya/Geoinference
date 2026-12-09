@@ -114,12 +114,16 @@ class Application:
         observation_time_ms = 0.0
 
         for result_index, result in enumerate(results):
-            evidence_items = self.evidence_builder.build(result)
+            evidence_items = self.evidence_builder.build(
+                result,
+            )
 
             analyzed_items = []
 
             for evidence in evidence_items:
-                analyzed_evidence = self.text_analyzer.analyze(evidence)
+                analyzed_evidence = self.text_analyzer.analyze(
+                    evidence,
+                )
 
                 self.evidence_store.add(analyzed_evidence)
 
@@ -127,7 +131,9 @@ class Application:
 
             geographic_metas = self.geographic_meta_builder.build(result)
 
-            self.geographic_meta_store.add_many(geographic_metas)
+            self.geographic_meta_store.add_many(
+                geographic_metas,
+            )
 
             observation_start = perf_counter()
 
@@ -139,17 +145,22 @@ class Application:
                 meta_offset=meta_offset,
             )
 
-            observations.extend(observation_set.observations)
+            observations.extend(
+                observation_set.observations,
+            )
 
             observation_time_ms += (perf_counter() - observation_start) * 1000
 
             evidence_offset += len(analyzed_items)
-
             meta_offset += len(geographic_metas)
 
-        evidence = tuple(self.evidence_store.get_all())
+        evidence = tuple(
+            self.evidence_store.get_all(),
+        )
 
-        geographic_metas = tuple(self.geographic_meta_store.get_all())
+        geographic_metas = tuple(
+            self.geographic_meta_store.get_all(),
+        )
 
         geographic_observations = GeographicObservationSet(
             observations=tuple(observations),
@@ -177,9 +188,13 @@ class Application:
 
                 knowledge_loading_time = knowledge.loading_time_ms
 
-            candidate_enrichment = knowledge.enrich(geographic_prediction)
+            candidate_enrichment = knowledge.enrich(
+                geographic_prediction,
+            )
 
-            geographic_text_analysis = knowledge.analyze_text(evidence)
+            geographic_text_analysis = knowledge.analyze_text(
+                evidence,
+            )
 
         if self.enable_reasoning:
             if candidate_enrichment is None or geographic_text_analysis is None:
@@ -192,6 +207,7 @@ class Application:
             reasoning_result = self.reranker.rerank(
                 candidate_enrichment,
                 geographic_text_analysis,
+                observations=geographic_observations,
             )
 
         execution_time = (perf_counter() - start) * 1000

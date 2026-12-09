@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from math import isclose, isfinite
 
 from src.knowledge.candidate_enricher import EnrichedCandidate
+from src.reasoning.attribute_fusion import AttributeContribution
 from src.reasoning.contribution import EvidenceContribution
 
 
@@ -13,6 +14,8 @@ class LocationHypothesis:
     fused_score: float
     contributions: tuple[EvidenceContribution, ...] = ()
     reranked_rank: int | None = None
+
+    attribute_contributions: tuple[AttributeContribution, ...] = ()
 
     def __post_init__(self) -> None:
         values = (
@@ -27,9 +30,7 @@ class LocationHypothesis:
         if self.evidence_support < 0:
             raise ValueError("Evidence support must be nonnegative")
 
-        expected_support = sum(
-            contribution.score_delta for contribution in self.contributions
-        )
+        expected_support = self.text_support + self.attribute_support
 
         if not isclose(
             self.evidence_support,
@@ -80,5 +81,24 @@ class LocationHypothesis:
         return self.original_rank - self.reranked_rank
 
     @property
+    def text_support(self) -> float:
+        return sum(item.score_delta for item in self.contributions)
+
+    @property
+    def attribute_support(self) -> float:
+        return sum(item.score_delta for item in self.attribute_contributions)
+
+    @property
+    def applied_text_contribution_count(self) -> int:
+        return sum(item.applied for item in self.contributions)
+
+    @property
+    def applied_attribute_contribution_count(self) -> int:
+        return sum(item.applied for item in self.attribute_contributions)
+
+    @property
     def applied_contribution_count(self) -> int:
-        return sum(contribution.applied for contribution in self.contributions)
+        return (
+            self.applied_text_contribution_count
+            + self.applied_attribute_contribution_count
+        )
