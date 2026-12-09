@@ -1,7 +1,11 @@
 from math import exp
 
-from src.evaluation.distance import haversine_distance
-from src.knowledge.candidate_enricher import EnrichedCandidate
+from src.evaluation.distance import (
+    haversine_distance,
+)
+from src.knowledge.candidate_enricher import (
+    EnrichedCandidate,
+)
 from src.knowledge.geographic_text_evidence import (
     GeographicName,
     GeographicTextEvidence,
@@ -12,8 +16,12 @@ from src.reasoning.compatibility import (
     CompatibilityResult,
     TextMatchCompatibility,
 )
-from src.reasoning.configuration import ReasoningConfiguration
-from src.reasoning.relevance import EvidenceRelevanceEvaluator
+from src.reasoning.configuration import (
+    ReasoningConfiguration,
+)
+from src.reasoning.relevance import (
+    EvidenceRelevanceEvaluator,
+)
 
 
 class TextCompatibilityEvaluator:
@@ -112,6 +120,7 @@ class TextCompatibilityEvaluator:
                 place.name,
                 place.ascii_name,
             ),
+            entity_type="populated_place",
         )
 
         distance = haversine_distance(
@@ -165,6 +174,7 @@ class TextCompatibilityEvaluator:
             observation,
             match,
             primary_names=(name.name,),
+            entity_type=name.entity_type,
         )
 
         country_matches = self._country_matches(

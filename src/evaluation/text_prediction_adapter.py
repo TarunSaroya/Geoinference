@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 from src.analysis.text_geometry import TextBounds
+from src.analysis.text_script import analyze_text_script
 from src.core.application_result import ApplicationResult
 from src.core.evidence import Evidence
 from src.evaluation.text_annotation import AnnotationBounds
@@ -12,9 +13,13 @@ from src.knowledge.geographic_text_evidence import (
     GeographicTextAnalysis,
     GeographicTextEvidence,
     GeographicTextMatch,
+    LinguisticTextEvidence,
 )
 from src.reasoning.configuration import ReasoningConfiguration
-from src.reasoning.relevance import EvidenceRelevanceEvaluator
+from src.reasoning.relevance import (
+    EvidenceRelevanceEvaluator,
+    EvidenceReliability,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +40,7 @@ class EntityInterpretation:
     reliability: float | None
     reason: str
     truncated: bool = False
+    reliability_assessment: EvidenceReliability | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +51,7 @@ class TextPredictionBundle:
     interpretations: tuple[EntityInterpretation, ...]
     reconstructed_observation_count: int
     exclusion_reasons: tuple[tuple[int, str], ...] = ()
+    linguistic_evidence: tuple[LinguisticTextEvidence, ...] = ()
 
     @property
     def valid_geometry_count(self) -> int:
@@ -87,7 +94,12 @@ def normalize_evidence_bounds(
     try:
         width = float(location["image_width"])
         height = float(location["image_height"])
-    except (KeyError, TypeError, ValueError, OverflowError) as error:
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        OverflowError,
+    ) as error:
         raise ValueError("Invalid image dimensions") from error
 
     if not isfinite(width) or not isfinite(height) or width <= 0 or height <= 0:
@@ -146,6 +158,50 @@ def extract_ocr_predictions(
     return tuple(predictions)
 
 
+def build_linguistic_evidence(
+    detections: Sequence[OCRPrediction],
+    retained_indices: set[int],
+    exclusion_reasons: dict[int, str],
+) -> tuple[LinguisticTextEvidence, ...]:
+    """
+    Preserve linguistic observations directly from raw OCR.
+
+    Geographic reconstruction may combine several detections,
+    but linguistic evidence retains the original text,
+    confidence and evidence index of every detection.
+    """
+
+    known_indices = {detection.evidence_index for detection in detections}
+
+    excluded_indices = set(exclusion_reasons)
+
+    if len(known_indices) != len(detections):
+        raise ValueError("Duplicate OCR evidence indices")
+
+    if retained_indices & excluded_indices:
+        raise ValueError("Linguistic evidence cannot be both retained and excluded")
+
+    if retained_indices | excluded_indices != known_indices:
+        raise ValueError("Incomplete linguistic evidence retention decisions")
+
+    return tuple(
+        LinguisticTextEvidence(
+            evidence_index=detection.evidence_index,
+            text=detection.text,
+            ocr_confidence=detection.confidence,
+            script_analysis=analyze_text_script(detection.text),
+            retained_for_geographic_matching=(
+                detection.evidence_index in retained_indices
+            ),
+            exclusion_reason=exclusion_reasons.get(detection.evidence_index),
+        )
+        for detection in sorted(
+            detections,
+            key=lambda item: item.evidence_index,
+        )
+    )
+
+
 class TextPredictionAdapter:
     def __init__(
         self,
@@ -196,15 +252,19 @@ class TextPredictionAdapter:
         interpretations = []
 
         for entity, primary_names in alternatives:
+            assessment = None
+
             if suppression_reason is not None:
                 status = "suppressed"
                 reliability = None
                 reason = suppression_reason
+
             else:
                 assessment = self.relevance.evaluate(
                     observation,
                     match,
                     primary_names,
+                    entity_type=entity.entity_type,
                 )
 
                 status = "accepted" if assessment.accepted else "rejected"
@@ -221,6 +281,7 @@ class TextPredictionAdapter:
                     reliability=reliability,
                     reason=reason,
                     truncated=match.truncated,
+                    reliability_assessment=assessment,
                 )
             )
 
@@ -237,8 +298,9 @@ class TextPredictionAdapter:
 
         retained: set[int] = set()
         excluded: set[int] = set()
+
         interpretations = []
-        exclusion_reasons = []
+        exclusion_reasons: dict[int, str] = {}
 
         for observation in analysis.observations:
             indices = set(observation.evidence_indices)
@@ -251,7 +313,12 @@ class TextPredictionAdapter:
             retained.update(indices)
 
             for match in observation.matches:
-                interpretations.extend(self._interpret_match(observation, match))
+                interpretations.extend(
+                    self._interpret_match(
+                        observation,
+                        match,
+                    )
+                )
 
             for suppressed in observation.suppressed_matches:
                 interpretations.extend(
@@ -263,17 +330,16 @@ class TextPredictionAdapter:
                 )
 
         for observation in analysis.excluded_observations:
-            if observation.evidence_index not in known_indices:
+            index = observation.evidence_index
+
+            if index not in known_indices:
                 raise ValueError("Excluded observation references unknown OCR evidence")
 
-            excluded.add(observation.evidence_index)
+            if index in exclusion_reasons:
+                raise ValueError("Duplicate OCR exclusion decision")
 
-            exclusion_reasons.append(
-                (
-                    observation.evidence_index,
-                    observation.reason,
-                )
-            )
+            excluded.add(index)
+            exclusion_reasons[index] = observation.reason
 
         if retained & excluded:
             raise ValueError("OCR evidence cannot be both retained and excluded")
@@ -281,13 +347,20 @@ class TextPredictionAdapter:
         if retained | excluded != known_indices:
             raise ValueError("Some OCR evidence has no geographic analysis decision")
 
+        linguistic_evidence = build_linguistic_evidence(
+            detections=detections,
+            retained_indices=retained,
+            exclusion_reasons=exclusion_reasons,
+        )
+
         return TextPredictionBundle(
             detections=detections,
             retained_indices=tuple(sorted(retained)),
             excluded_indices=tuple(sorted(excluded)),
             interpretations=tuple(interpretations),
             reconstructed_observation_count=(analysis.reconstructed_observation_count),
-            exclusion_reasons=tuple(exclusion_reasons),
+            exclusion_reasons=tuple(exclusion_reasons.items()),
+            linguistic_evidence=linguistic_evidence,
         )
 
     def adapt(

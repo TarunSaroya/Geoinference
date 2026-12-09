@@ -20,6 +20,11 @@ class ReasoningConfiguration:
     minimum_reliability: float = 0.05
     score_epsilon: float = 1e-12
 
+    country_single_word_factor: float = 1.0
+    administrative_single_word_factor: float = 0.75
+
+    enable_entity_aware_reliability: bool = True
+
     def __post_init__(self) -> None:
         positive_parameters = {
             "locality_decay_km": self.locality_decay_km,
@@ -33,8 +38,8 @@ class ReasoningConfiguration:
         nonnegative_parameters = {
             "locality_weight": self.locality_weight,
             "country_weight": self.country_weight,
-            "administrative_weight": self.administrative_weight,
-            "ambiguity_exponent": self.ambiguity_exponent,
+            "administrative_weight": (self.administrative_weight),
+            "ambiguity_exponent": (self.ambiguity_exponent),
         }
 
         for name, value in nonnegative_parameters.items():
@@ -42,11 +47,15 @@ class ReasoningConfiguration:
                 raise ValueError(f"{name} must be finite and nonnegative")
 
         bounded_parameters = {
-            "primary_name_factor": self.primary_name_factor,
-            "alternate_name_factor": self.alternate_name_factor,
-            "single_word_factor": self.single_word_factor,
-            "truncated_match_factor": self.truncated_match_factor,
-            "minimum_reliability": self.minimum_reliability,
+            "primary_name_factor": (self.primary_name_factor),
+            "alternate_name_factor": (self.alternate_name_factor),
+            "single_word_factor": (self.single_word_factor),
+            "truncated_match_factor": (self.truncated_match_factor),
+            "minimum_reliability": (self.minimum_reliability),
+            "country_single_word_factor": (self.country_single_word_factor),
+            "administrative_single_word_factor": (
+                self.administrative_single_word_factor
+            ),
         }
 
         for name, value in bounded_parameters.items():
@@ -55,3 +64,9 @@ class ReasoningConfiguration:
 
         if self.score_epsilon >= 1:
             raise ValueError("score_epsilon must be less than 1")
+
+        if not isinstance(
+            self.enable_entity_aware_reliability,
+            bool,
+        ):
+            raise ValueError("enable_entity_aware_reliability must be boolean")

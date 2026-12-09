@@ -1,5 +1,9 @@
 from dataclasses import dataclass
 
+from src.analysis.text_script import (
+    ScriptAnalysis,
+    analyze_text_script,
+)
 from src.knowledge.place import GeographicPlace
 
 
@@ -45,6 +49,16 @@ class SuppressedGeographicTextMatch:
 
 
 @dataclass(frozen=True, slots=True)
+class LinguisticTextEvidence:
+    evidence_index: int
+    text: str
+    ocr_confidence: float
+    script_analysis: ScriptAnalysis
+    retained_for_geographic_matching: bool
+    exclusion_reason: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class GeographicTextEvidence:
     evidence_index: int
     original_text: str
@@ -80,6 +94,10 @@ class GeographicTextEvidence:
     @property
     def is_reconstructed(self) -> bool:
         return len(self.evidence_indices) > 1
+
+    @property
+    def script_analysis(self) -> ScriptAnalysis:
+        return analyze_text_script(self.original_text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,3 +143,56 @@ class GeographicTextAnalysis:
     @property
     def excluded_observation_count(self) -> int:
         return len(self.excluded_observations)
+
+    @property
+    def linguistic_evidence(
+        self,
+    ) -> tuple[LinguisticTextEvidence, ...]:
+        results = []
+
+        for observation in self.observations:
+            indices = observation.evidence_indices
+
+            texts = observation.source_texts or (observation.original_text,)
+
+            confidences = observation.source_confidences or (
+                observation.ocr_confidence,
+            )
+
+            if not (len(indices) == len(texts) == len(confidences)):
+                raise ValueError("Inconsistent linguistic evidence provenance")
+
+            for index, text, confidence in zip(
+                indices,
+                texts,
+                confidences,
+                strict=True,
+            ):
+                results.append(
+                    LinguisticTextEvidence(
+                        evidence_index=index,
+                        text=text,
+                        ocr_confidence=confidence,
+                        script_analysis=analyze_text_script(text),
+                        retained_for_geographic_matching=True,
+                    )
+                )
+
+        for observation in self.excluded_observations:
+            results.append(
+                LinguisticTextEvidence(
+                    evidence_index=observation.evidence_index,
+                    text=observation.original_text,
+                    ocr_confidence=observation.ocr_confidence,
+                    script_analysis=analyze_text_script(observation.original_text),
+                    retained_for_geographic_matching=False,
+                    exclusion_reason=observation.reason,
+                )
+            )
+
+        return tuple(
+            sorted(
+                results,
+                key=lambda item: item.evidence_index,
+            )
+        )

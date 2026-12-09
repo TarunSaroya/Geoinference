@@ -4,6 +4,7 @@ from src.core.evidence import Evidence
 from src.evaluation.text_annotation import AnnotationBounds
 from src.evaluation.text_prediction_adapter import (
     TextPredictionAdapter,
+    build_linguistic_evidence,
     extract_ocr_predictions,
     normalize_evidence_bounds,
 )
@@ -15,6 +16,7 @@ from src.knowledge.geographic_text_evidence import (
     GeographicTextMatch,
     SuppressedGeographicTextMatch,
 )
+from src.reasoning.configuration import ReasoningConfiguration
 
 
 def ocr_evidence(
@@ -214,8 +216,39 @@ def test_accepted_interpretation():
     item = result.interpretations[0]
 
     assert item.status == "accepted"
-    assert item.reliability == pytest.approx(0.45)
+    assert item.reliability == pytest.approx(0.9)
     assert item.entity.country_code == "IN"
+
+    assessment = item.reliability_assessment
+
+    assert assessment is not None
+    assert assessment.entity_type == "country"
+    assert assessment.phrase_factor == 1.0
+    assert assessment.accepted
+
+    assert assessment.reliability == pytest.approx(item.reliability)
+
+
+def test_legacy_country_reliability():
+    configuration = ReasoningConfiguration(enable_entity_aware_reliability=False)
+
+    adapter = TextPredictionAdapter(configuration)
+
+    result = adapter.adapt_evidence(
+        [ocr_evidence()],
+        analysis(observations=(observation(),)),
+    )
+
+    item = result.interpretations[0]
+
+    assert item.status == "accepted"
+    assert item.reliability == pytest.approx(0.45)
+
+    assessment = item.reliability_assessment
+
+    assert assessment is not None
+    assert assessment.phrase_factor == 0.5
+    assert assessment.entity_type == "country"
 
 
 def test_rejected_interpretation():
@@ -226,9 +259,14 @@ def test_rejected_interpretation():
         analysis(observations=(observation(confidence=0.01),)),
     )
 
-    assert result.interpretations[0].status == "rejected"
+    item = result.interpretations[0]
+
+    assert item.status == "rejected"
     assert len(result.retrieved_entities) == 1
     assert result.accepted_entities == ()
+
+    assert item.reliability_assessment is not None
+    assert not item.reliability_assessment.accepted
 
 
 def test_suppressed_interpretation():
@@ -255,6 +293,7 @@ def test_suppressed_interpretation():
 
     assert item.status == "suppressed"
     assert item.reliability is None
+    assert item.reliability_assessment is None
     assert item.reason == "Context suppression"
     assert result.retrieved_entities == ()
 
@@ -279,14 +318,32 @@ def test_excluded_observation():
 
     assert result.exclusion_reasons == ((0, "Test exclusion"),)
 
+    assert len(result.linguistic_evidence) == 1
+
+    item = result.linguistic_evidence[0]
+
+    assert item.evidence_index == 0
+    assert item.text == "INDIA"
+    assert item.ocr_confidence == pytest.approx(0.9)
+    assert item.script_analysis.dominant_script == "Latin"
+    assert not item.retained_for_geographic_matching
+    assert item.exclusion_reason == "Test exclusion"
+
 
 def test_reconstructed_observation():
     result = TextPredictionAdapter().adapt_evidence(
         [
-            ocr_evidence("IN"),
-            ocr_evidence("DIA"),
+            ocr_evidence("IN", confidence=0.95),
+            ocr_evidence("DIA", confidence=0.6),
         ],
-        analysis(observations=(observation(indices=(0, 1)),)),
+        analysis(
+            observations=(
+                observation(
+                    confidence=0.6,
+                    indices=(0, 1),
+                ),
+            )
+        ),
     )
 
     assert result.retained_indices == (0, 1)
@@ -296,6 +353,27 @@ def test_reconstructed_observation():
         0,
         1,
     )
+
+    assert len(result.linguistic_evidence) == 2
+
+    first, second = result.linguistic_evidence
+
+    assert first.evidence_index == 0
+    assert first.text == "IN"
+    assert first.ocr_confidence == pytest.approx(0.95)
+
+    assert second.evidence_index == 1
+    assert second.text == "DIA"
+    assert second.ocr_confidence == pytest.approx(0.6)
+
+    assert first.retained_for_geographic_matching
+    assert second.retained_for_geographic_matching
+
+    assert first.exclusion_reason is None
+    assert second.exclusion_reason is None
+
+    assert first.script_analysis.dominant_script == "Latin"
+    assert second.script_analysis.dominant_script == "Latin"
 
 
 def test_unknown_evidence_index():
@@ -322,4 +400,174 @@ def test_empty_evidence():
 
     assert result.detections == ()
     assert result.interpretations == ()
+    assert result.linguistic_evidence == ()
     assert result.valid_geometry_count == 0
+
+
+def test_linguistic_evidence_without_geographic_match():
+    result = TextPredictionAdapter().adapt_evidence(
+        [ocr_evidence("Bonjour")],
+        analysis(observations=(observation(matches=()),)),
+    )
+
+    assert result.interpretations == ()
+    assert len(result.linguistic_evidence) == 1
+
+    item = result.linguistic_evidence[0]
+
+    assert item.text == "Bonjour"
+    assert item.script_analysis.dominant_script == "Latin"
+    assert item.retained_for_geographic_matching
+
+
+def test_linguistic_evidence_preserves_original_indices():
+    scene = Evidence(
+        evidence_type="scene",
+        value="urban",
+        confidence=0.9,
+        source="scene",
+    )
+
+    result = TextPredictionAdapter().adapt_evidence(
+        [
+            scene,
+            ocr_evidence("भारत", confidence=0.7),
+            ocr_evidence("12345", confidence=0.8),
+        ],
+        analysis(
+            observations=(
+                observation(
+                    matches=(),
+                    indices=(1,),
+                ),
+            ),
+            excluded=(
+                ExcludedTextEvidence(
+                    evidence_index=2,
+                    original_text="12345",
+                    ocr_confidence=0.8,
+                    reason="Numeric text",
+                ),
+            ),
+        ),
+    )
+
+    assert len(result.linguistic_evidence) == 2
+
+    first, second = result.linguistic_evidence
+
+    assert first.evidence_index == 1
+    assert first.text == "भारत"
+    assert first.ocr_confidence == pytest.approx(0.7)
+
+    assert first.script_analysis.dominant_script == "Devanagari"
+
+    assert first.retained_for_geographic_matching
+
+    assert second.evidence_index == 2
+    assert second.text == "12345"
+    assert second.script_analysis.letter_count == 0
+    assert second.script_analysis.dominant_script is None
+    assert not second.retained_for_geographic_matching
+    assert second.exclusion_reason == "Numeric text"
+
+
+def test_linguistic_evidence_preserves_invalid_geometry():
+    evidence = ocr_evidence("서울")
+    evidence.location = None
+
+    result = TextPredictionAdapter().adapt_evidence(
+        [evidence],
+        analysis(observations=(observation(matches=()),)),
+    )
+
+    assert result.invalid_geometry_count == 1
+    assert len(result.linguistic_evidence) == 1
+
+    item = result.linguistic_evidence[0]
+
+    assert item.text == "서울"
+    assert item.script_analysis.dominant_script == "Hangul"
+
+
+def test_linguistic_evidence_sorted_by_original_index():
+    detections = extract_ocr_predictions(
+        [
+            ocr_evidence("FIRST"),
+            ocr_evidence("SECOND"),
+        ]
+    )
+
+    result = build_linguistic_evidence(
+        detections=tuple(reversed(detections)),
+        retained_indices={0, 1},
+        exclusion_reasons={},
+    )
+
+    assert tuple(item.evidence_index for item in result) == (0, 1)
+
+    assert tuple(item.text for item in result) == ("FIRST", "SECOND")
+
+
+def test_duplicate_linguistic_detection_rejected():
+    detections = extract_ocr_predictions([ocr_evidence()])
+
+    with pytest.raises(
+        ValueError,
+        match="Duplicate OCR evidence indices",
+    ):
+        build_linguistic_evidence(
+            detections=detections + detections,
+            retained_indices={0},
+            exclusion_reasons={},
+        )
+
+
+def test_conflicting_linguistic_decisions_rejected():
+    detections = extract_ocr_predictions([ocr_evidence()])
+
+    with pytest.raises(
+        ValueError,
+        match="both retained and excluded",
+    ):
+        build_linguistic_evidence(
+            detections=detections,
+            retained_indices={0},
+            exclusion_reasons={
+                0: "Conflicting decision",
+            },
+        )
+
+
+def test_incomplete_linguistic_decisions_rejected():
+    detections = extract_ocr_predictions([ocr_evidence()])
+
+    with pytest.raises(
+        ValueError,
+        match="Incomplete linguistic evidence",
+    ):
+        build_linguistic_evidence(
+            detections=detections,
+            retained_indices=set(),
+            exclusion_reasons={},
+        )
+
+
+def test_duplicate_exclusion_decision_rejected():
+    excluded = ExcludedTextEvidence(
+        evidence_index=0,
+        original_text="INDIA",
+        ocr_confidence=0.9,
+        reason="Test exclusion",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Duplicate OCR exclusion decision",
+    ):
+        TextPredictionAdapter().adapt_evidence(
+            [ocr_evidence()],
+            analysis(
+                excluded=(excluded, excluded),
+            ),
+        )
