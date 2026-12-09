@@ -39,6 +39,12 @@ class GeographicTextMatch:
 
 
 @dataclass(frozen=True, slots=True)
+class SuppressedGeographicTextMatch:
+    match: GeographicTextMatch
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class GeographicTextEvidence:
     evidence_index: int
     original_text: str
@@ -49,6 +55,7 @@ class GeographicTextEvidence:
     source_evidence_indices: tuple[int, ...] = ()
     source_texts: tuple[str, ...] = ()
     source_confidences: tuple[float, ...] = ()
+    suppressed_matches: tuple[SuppressedGeographicTextMatch, ...] = ()
 
     @property
     def match_count(self) -> int:
@@ -57,6 +64,14 @@ class GeographicTextEvidence:
     @property
     def has_matches(self) -> bool:
         return bool(self.matches)
+
+    @property
+    def suppressed_match_count(self) -> int:
+        return len(self.suppressed_matches)
+
+    @property
+    def raw_match_count(self) -> int:
+        return self.match_count + self.suppressed_match_count
 
     @property
     def evidence_indices(self) -> tuple[int, ...]:
@@ -92,6 +107,16 @@ class GeographicTextAnalysis:
     @property
     def total_matches(self) -> int:
         return sum(observation.match_count for observation in self.observations)
+
+    @property
+    def suppressed_match_count(self) -> int:
+        return sum(
+            observation.suppressed_match_count for observation in self.observations
+        )
+
+    @property
+    def raw_match_count(self) -> int:
+        return self.total_matches + self.suppressed_match_count
 
     @property
     def reconstructed_observation_count(self) -> int:

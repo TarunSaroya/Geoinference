@@ -2,6 +2,7 @@ from collections.abc import Iterable
 from time import perf_counter
 
 from src.analysis.interface_filter import InterfaceFilter
+from src.analysis.text_context import TextContextAnalyzer
 from src.analysis.text_grouper import TextGroup, TextGrouper
 from src.core.evidence import Evidence
 from src.knowledge.gazetteer import Gazetteer
@@ -11,6 +12,7 @@ from src.knowledge.geographic_text_evidence import (
     GeographicTextAnalysis,
     GeographicTextEvidence,
     GeographicTextMatch,
+    SuppressedGeographicTextMatch,
 )
 from src.knowledge.text_normalizer import normalize_place_name
 
@@ -41,6 +43,7 @@ class GeographicTextAnalyzer:
 
         self._interface_filter = InterfaceFilter()
         self._text_grouper = TextGrouper()
+        self._text_context = TextContextAnalyzer()
 
     def analyze(
         self,
@@ -103,6 +106,27 @@ class GeographicTextAnalyzer:
         observations = []
 
         for group in groups:
+            group_reason = self._text_context.exclusion_reason(
+                group.text,
+                edge_band=self._group_edge_band(
+                    group,
+                    evidence_items,
+                ),
+            )
+
+            if group_reason is not None:
+                for fragment in group.fragments:
+                    excluded.append(
+                        ExcludedTextEvidence(
+                            evidence_index=fragment.evidence_index,
+                            original_text=fragment.text,
+                            ocr_confidence=fragment.confidence,
+                            reason=group_reason,
+                        )
+                    )
+
+                continue
+
             matches = self._match_text(group.text)
 
             if group.is_reconstructed and not self._has_cross_fragment_match(
@@ -112,18 +136,46 @@ class GeographicTextAnalyzer:
                 for fragment in group.fragments:
                     singleton = TextGroup(fragments=(fragment,))
 
+                    fragment_reason = self._text_context.exclusion_reason(
+                        fragment.text,
+                        edge_band=self._group_edge_band(
+                            singleton,
+                            evidence_items,
+                        ),
+                    )
+
+                    if fragment_reason is not None:
+                        excluded.append(
+                            ExcludedTextEvidence(
+                                evidence_index=fragment.evidence_index,
+                                original_text=fragment.text,
+                                ocr_confidence=fragment.confidence,
+                                reason=fragment_reason,
+                            )
+                        )
+                        continue
+
                     observations.append(
                         self._build_observation(
                             singleton,
                             self._match_text(fragment.text),
+                            context_text=group.text,
                         )
                     )
 
                 continue
 
-            observations.append(self._build_observation(group, matches))
+            observations.append(
+                self._build_observation(
+                    group,
+                    matches,
+                    context_text=group.text,
+                )
+            )
 
         observations.sort(key=lambda observation: min(observation.evidence_indices))
+
+        excluded.sort(key=lambda observation: observation.evidence_index)
 
         return GeographicTextAnalysis(
             observations=tuple(observations),
@@ -131,22 +183,59 @@ class GeographicTextAnalyzer:
             excluded_observations=tuple(excluded),
         )
 
-    @staticmethod
+    def _group_edge_band(
+        self,
+        group: TextGroup,
+        evidence_items: tuple[Evidence, ...],
+    ) -> str | None:
+        bands = {
+            self._text_context.edge_band(evidence_items[index])
+            for index in group.evidence_indices
+        }
+
+        if len(bands) != 1:
+            return None
+
+        return next(iter(bands))
+
     def _build_observation(
+        self,
         group: TextGroup,
         matches: tuple[GeographicTextMatch, ...],
+        context_text: str,
     ) -> GeographicTextEvidence:
+        accepted = []
+        suppressed = []
+
+        for match in matches:
+            reason = self._text_context.alias_suppression_reason(
+                context_text,
+                match,
+            )
+
+            if reason is None:
+                accepted.append(match)
+
+            else:
+                suppressed.append(
+                    SuppressedGeographicTextMatch(
+                        match=match,
+                        reason=reason,
+                    )
+                )
+
         return GeographicTextEvidence(
             evidence_index=group.evidence_indices[0],
             original_text=group.text,
             ocr_confidence=group.confidence,
-            matches=matches,
+            matches=tuple(accepted),
             classification="possible_location_text",
             source_evidence_indices=group.evidence_indices,
             source_texts=tuple(fragment.text for fragment in group.fragments),
             source_confidences=tuple(
                 fragment.confidence for fragment in group.fragments
             ),
+            suppressed_matches=tuple(suppressed),
         )
 
     @staticmethod
@@ -228,8 +317,10 @@ class GeographicTextAnalyzer:
 
                 if places and names:
                     entity_type = "mixed"
+
                 elif places:
                     entity_type = "populated_place"
+
                 else:
                     entity_type = "geographic_name"
 
