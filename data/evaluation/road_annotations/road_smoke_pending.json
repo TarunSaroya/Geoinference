@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "dataset_type": "road_annotation",
+  "source_manifest": "data/evaluation/manifest.csv",
+  "source_split": "smoke",
+  "path_base": "repository_root",
+  "sample_count": 5,
+  "records": [
+    {
+      "image_id": "mapillary_1003586970046546",
+      "image_path": "data/evaluation/images/mapillary_1003586970046546.jpg",
+      "annotation_status": "pending",
+      "road_visibility": "unknown",
+      "marking_visibility": "unknown",
+      "road_regions": [],
+      "road_markings": [],
+      "driving_side": {
+        "side": "unknown",
+        "notes": ""
+      },
+      "limitations": [],
+      "image_notes": ""
+    },
+    {
+      "image_id": "mapillary_1005858233285212",
+      "image_path": "data/evaluation/images/mapillary_1005858233285212.jpg",
+      "annotation_status": "pending",
+      "road_visibility": "unknown",
+      "marking_visibility": "unknown",
+      "road_regions": [],
+      "road_markings": [],
+      "driving_side": {
+        "side": "unknown",
+        "notes": ""
+      },
+      "limitations": [],
+      "image_notes": ""
+    },
+    {
+      "image_id": "mapillary_1023322623641446",
+      "image_path": "data/evaluation/images/mapillary_1023322623641446.jpg",
+      "annotation_status": "pending",
+      "road_visibility": "unknown",
+      "marking_visibility": "unknown",
+      "road_regions": [],
+      "road_markings": [],
+      "driving_side": {
+        "side": "unknown",
+        "notes": ""
+      },
+      "limitations": [],
+      "image_notes": ""
+    },
+    {
+      "image_id": "mapillary_1067170647024387",
+      "image_path": "data/evaluation/images/mapillary_1067170647024387.jpg",
+      "annotation_status": "pending",
+      "road_visibility": "unknown",
+      "marking_visibility": "unknown",
+      "road_regions": [],
+      "road_markings": [],
+      "driving_side": {
+        "side": "unknown",
+        "notes": ""
+      },
+      "limitations": [],
+      "image_notes": ""
+    },
+    {
+      "image_id": "mapillary_1009539446279065",
+      "image_path": "data/evaluation/images/mapillary_1009539446279065.jpg",
+      "annotation_status": "pending",
+      "road_visibility": "unknown",
+      "marking_visibility": "unknown",
+      "road_regions": [],
+      "road_markings": [],
+      "driving_side": {
+        "side": "unknown",
+        "notes": ""
+      },
+      "limitations": [],
+      "image_notes": ""
+    }
+  ]
+}
